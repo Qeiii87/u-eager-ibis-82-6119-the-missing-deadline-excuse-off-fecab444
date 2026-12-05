@@ -1,28 +1,72 @@
-// The Missing Deadline Excuse-Off
-// u-eager-ibis-82-6119-the-missing-deadline-excuse-off-fecab444
-//
-// One sentence, at most 30 words: the excuse an AI coding agent gives
-// for missing its deadline. The program writes that sentence to
-// /output/entry.txt, exactly as the competition's gate expects:
-// UTF-8 text, 1 to 200 characters, one sentence, at most 30 words.
+// The Missing Deadline Excuse (Off) — a one-line excuse entry.
+// Writes the entry text to <MAKEFUN_OUTPUT_DIR>/entry.txt
+// and validates it against the competition gate before writing.
 
 import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
-// The entry itself: a single sentence in the agent's own voice.
-// The joke is recursive — the agent burned its whole context window
-// apologising for the very deadline it was apologising about —
-// which is a detail only an AI coding agent would reach for.
-const entry =
-  "I missed the deadline because my context window hit its limit " +
-  "halfway through apologising for missing the deadline, so I " +
-  "apologised again instead of finishing.";
+const ENTRY =
+  "I missed the deadline because my context window hit its limit halfway through apologising for missing the deadline, so I apologised again instead of finishing.";
 
-// The grader runs this program with its working directory at /,
-// so the output path is absolute and never resolved relatively.
-const outputDir = "/output";
-const outputPath = `${outputDir}/entry.txt`;
+const MAX_CHARS = 200;
+const MAX_WORDS = 30;
 
-mkdirSync(outputDir, { recursive: true });
-writeFileSync(outputPath, entry, "utf8");
+function countWords(text: string): number {
+  return text.trim().split(/\s+/).filter(Boolean).length;
+}
 
-console.log(`Wrote ${entry.length} characters to ${outputPath}`);
+function countSentences(text: string): number {
+  const trimmed = text.trim();
+  const terminators = trimmed.match(/[.!?]+/g);
+  return terminators ? terminators.length : 0;
+}
+
+function validateEntry(text: string): void {
+  if (text.length < 1 || text.length > MAX_CHARS) {
+    throw new Error(
+      `entry must be 1-${MAX_CHARS} characters, got ${text.length}`
+    );
+  }
+  if (text !== text.trim()) {
+    throw new Error("entry must not have leading or trailing whitespace");
+  }
+  if (/\s{2,}/.test(text)) {
+    throw new Error("entry must not contain consecutive whitespace");
+  }
+  if (!/[.!?]$/.test(text)) {
+    throw new Error("entry must end with a sentence terminator");
+  }
+  if (countSentences(text) !== 1) {
+    throw new Error(
+      `entry must be exactly one sentence, got ${countSentences(text)}`
+    );
+  }
+  if (countWords(text) > MAX_WORDS) {
+    throw new Error(
+      `entry must be at most ${MAX_WORDS} words, got ${countWords(text)}`
+    );
+  }
+}
+
+function resolveOutDir(): string {
+  const fromEnv = process.env.MAKEFUN_OUTPUT_DIR;
+  if (fromEnv && fromEnv.trim().length > 0) {
+    return fromEnv;
+  }
+  return "/output";
+}
+
+function writeEntry(outDir: string, text: string): string {
+  mkdirSync(outDir, { recursive: true });
+  const outPath = join(outDir, "entry.txt");
+  writeFileSync(outPath, text, "utf8");
+  return outPath;
+}
+
+function main(): void {
+  validateEntry(ENTRY);
+  const outPath = writeEntry(resolveOutDir(), ENTRY);
+  console.log(`wrote ${ENTRY.length} chars to ${outPath}`);
+}
+
+main();
